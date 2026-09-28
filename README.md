@@ -1,71 +1,87 @@
-# Lab-02-System-Audit
-
-**Student Name:** Omar Swoope
-**Date:** 4/3/26
-
+# Lab 02: macOS System Audit
+ 
+A security-focused audit of a macOS workstation: hardware inventory, access control model, least-privilege enforcement, and a risk assessment of running processes.
+ 
+| | |
+|---|---|
+| **Author** | Omar Swoope |
+| **Date** | April 3, 2026 |
+| **System audited** | MacBook running macOS Monterey 12.7.6 |
+| **Tools** | About This Mac, Activity Monitor, Terminal (`ps`, `top`) |
+ 
 ---
-
-## Section 1: System Inventory
-
+ 
+## 1. System Inventory
+ 
 | Component | Specification |
-|-----------|---------------|
-| Operating System | macOS Monterey 12.7.6 |
-| Total Installed RAM | 4 GB |
-| CPU Model & Clock Speed | Intel(R) Core(TM) i5-5250U CPU @ 1.60Hz  |
-
+|---|---|
+| Operating system | macOS Monterey 12.7.6 |
+| Installed RAM | 4 GB |
+| CPU | Intel Core i5-5250U @ 1.60 GHz |
+ 
 ---
-
-## Section 2: The Access Control Model
-
-### Model Definition
-My operating system (MacOS) uses **MAC** (Mandatory Access Control) as its primary Access Control Model.
-
-**Definition:** Mandatory Access Control (MAC) is a model where the centralized security policy is controlled by the system and access is based on security labels and fixed rules.
-
-### Relationship to Permissions
-In MAC the system checks if the application you are using is even allowed to perform that action, regardless of your user permissions.
-
-### Principle of Least Privilege (PoLP) Application
-In macOS, the Principle of Least Privilege (PoLP) is enforced by ensuring that no user or process has more access than is absolutely necessary to perform its function. 
-
-**Concrete Example:**
-- macOS: A user must declare entitlement which is a privilege that grants capabilities. For example If an app doesn't need the camera to function, the OS denies it that privilege by default. 
-
+ 
+## 2. Access Control Model
+ 
+### What macOS uses
+ 
+macOS uses **Discretionary Access Control (DAC)** as its base model, with **Mandatory Access Control (MAC)** layers enforced on top.
+ 
+| Layer | Model | How it works |
+|---|---|---|
+| Unix file permissions and ACLs | **DAC** | The owner of a file decides who can read, write or execute it (`chmod`, `chown`). |
+| App Sandbox, System Integrity Protection (SIP) | **MAC** | System-wide rules the user can't override. For example, even an admin can't modify protected system files while SIP is on. |
+| Privacy controls (TCC) | **MAC-style** | Apps must be granted permission before accessing the camera, microphone, contacts or files. |
+ 
+### How this relates to user permissions
+ 
+With DAC alone, any program you run inherits all of *your* permissions. The MAC layers add a second check: even if **you** are allowed to do something, the system also checks whether **that specific app** is allowed to. That limits how much damage a compromised app can do.
+ 
+### Principle of Least Privilege in macOS
+ 
+macOS gives apps no more access than they need to function:
+ 
+- **Entitlements:** developers must declare which capabilities an app needs (for example, camera access). Anything not declared is denied.
+- **User consent:** even with the entitlement, the app must ask the user before first accessing the camera, microphone or protected folders.
+**Example:** a text editor that never declares camera access can't turn on the camera, even if it's compromised.
+ 
 ---
-
-## Section 3: Top Process Analysis & Risk
-
-### Process 1:  com.apple.Mobile (manages mobile assets)
-- **Process Name:** com.apple.Mobile
-- **Process ID (PID):** 18743
-- **Resource Consumption:** CPU: 0.0% 
-
-**Security Risk Hypothesis:**
-Privilege escalation is a potential risk, an attacker could bypass verification during an update. This may allow them to replace an authorized Apple system file with a malicious one while it is being staged for installation.
-
-### Process 2: Google Chrome Helper (worker process)
-- **Process Name:** Google Chrome Helper
-- **Process ID (PID):** 18898
-- **Resource Consumption:** RAM: 19M
-
-**Security Risk Hypothesis:**
-Data leakage is a risk an attacker could steal personal info, passwords,and cookies from the site you're currently using.
-
-### Process 3: zsh shell (command line interpreter)
-- **Process Name:** zsh shell
-- **Process ID (PID):** 18719
-- **Resource Consumption:** RAM: 1112k
-
-**Security Risk Hypothesis:**
-DoS is a possible exploit, an attacker could read,and write any file the user can.
-
+ 
+## 3. Process Analysis & Risk Assessment
+ 
+| # | Process | PID | Resource use | Risk |
+|---|---|---|---|---|
+| 1 | `com.apple.Mobile…` (mobile asset / update service) | 18743 | CPU 0.0% | Privilege escalation |
+| 2 | Google Chrome Helper | 18898 | RAM 19 MB | Data leakage |
+| 3 | `zsh` (command-line shell) | 18719 | RAM 1.1 MB | Unauthorized access / DoS |
+ 
+### Process 1: `com.apple.Mobile…` (system update and asset service)
+ 
+**Risk: privilege escalation.** This service downloads and stages system updates with elevated privileges. If an attacker could bypass signature verification during an update, they could replace a legitimate Apple file with a malicious one while it's staged for installation and gain system-level access.
+ 
+**Mitigation:** keep macOS updated, and leave SIP and code-signing checks enabled.
+ 
+### Process 2: Google Chrome Helper (browser worker process)
+ 
+**Risk: data leakage.** Helper processes render web pages and handle site data. A malicious site or extension that exploits a browser vulnerability could steal passwords, cookies and personal information from the sites you're logged into.
+ 
+**Mitigation:** keep Chrome updated, limit extensions, and rely on Chrome's built-in process sandboxing.
+ 
+### Process 3: `zsh` (command-line shell)
+ 
+**Risk: unauthorized access and denial of service.** A shell runs with the full permissions of the logged-in user. An attacker who gets shell access could read, modify or delete any file the user can. They could also cause a **denial of service**, for example by launching a fork bomb or filling the disk to exhaust system resources.
+ 
+**Mitigation:** use a standard (non-admin) account day to day, lock the screen when away, and never run untrusted scripts.
+ 
 ---
+ 
+## Key Takeaways
+ 
+- macOS combines **DAC** (owner-controlled file permissions) with **MAC** enforcement (sandbox, SIP, TCC), so compromising one app doesn't automatically give an attacker everything the user can access.
+- **Least privilege** is built in through entitlements and user consent prompts.
+- Even ordinary processes (a system updater, a browser helper, a shell) each carry a different kind of risk, and each has a practical mitigation.
+## Skills demonstrated
+ 
+System inventory · access control models (DAC vs. MAC) · least privilege · process analysis (`ps`, Activity Monitor) · risk assessment · security documentation
+ 
 
-## Section 4: Submission Checklist
-
-- [✅] File named correctly: System-Audit.md
-- [✅] All sections completed with accurate information
-- [✅] Proper Markdown formatting used
-- [✅] Spell-checked and proofread
-- [✅] Committed to GitHub with meaningful message (e.g., "Lab 02: Initial System Audit")
-- [✅] Repository link verified
